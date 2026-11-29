@@ -5,7 +5,7 @@ const TTS_RULES = {
     "`!tts-queue` → View the current queue",
     "`!tts-lang <code>` → Change language",
     "`!tts-engine google` → Change TTS engine",
-    "`!tts-room` → Set voice room + text channel",
+    "`!tts-room` → Move bot here and save voice room + text channel",
     "`!tts-room-show` → View current configuration",
     "`!tts-room-clear` → Clear room configuration",
     "`!tts-leave` → Make bot leave voice channel",
@@ -51,6 +51,8 @@ const TTS_RULES = {
   room: [
     "Bot only reads when you are in the configured voice room",
     "and sending messages in the configured text channel",
+    "Use /tts-room to move the bot immediately and save the room",
+    "Starting the bot rejoins the saved room; silence never disconnects it",
   ],
 };
 

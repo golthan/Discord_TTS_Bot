@@ -6,7 +6,7 @@ import { buildTTSHelpParts } from "../tts/help";
 import { normalizeLang } from "../tts/lang";
 import { sleep } from "../utils/sleep";
 import { ensureVoiceConnection, leaveVoice } from "../voice/connection";
-import { enqueueText, saveCurrentGuildState } from "./helpers";
+import { enqueueText, saveCurrentGuildState, setVoiceRoom } from "./helpers";
 
 type HandleMessageOptions = {
   userCooldown: Map<string, number>;
@@ -112,16 +112,19 @@ export async function handleTTSCommands(
       return;
     }
 
-    state.preferredVoiceChannelId = vc.id;
-    state.preferredTextChannelId = msg.channel.id;
-    saveCurrentGuildState(msg.guild.id);
-
-    await msg
-      .reply({
-        content: `✅ Bot will only read when you are in voice **${vc.name}** and chatting in this channel.`,
+    try {
+      await setVoiceRoom(msg.member!, msg.channel.id);
+      await msg.reply({
+        content: `✅ Bot đã vào **${vc.name}** và lưu phòng này cho lần bật tiếp theo. Bot sẽ không tự rời phòng khi im lặng.`,
         allowedMentions: { repliedUser: false },
-      })
-      .catch(() => {});
+      });
+    } catch (error) {
+      console.warn("[Voice] Không thể chọn phòng:", error);
+      await msg.reply({
+        content: "❌ Không thể vào phòng đã chọn. Kiểm tra quyền View Channel, Connect và Speak rồi thử lại.",
+        allowedMentions: { repliedUser: false },
+      }).catch(() => {});
+    }
     return;
   }
 

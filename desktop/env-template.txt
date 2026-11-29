@@ -9,7 +9,6 @@ CLIENT_ID=dan_client_id_vao_day
 DEV_GUILD_ID=dan_id_server_da_them_bot_vao_day
 
 # ── Tuỳ chọn (xoá đi cũng được, sẽ dùng giá trị mặc định) ──
-# IDLE_TIMEOUT_MS=300000
 # MAX_INPUT_LEN=350
 # USER_COOLDOWN=900
 # DEFAULT_TTS_ENGINE=google

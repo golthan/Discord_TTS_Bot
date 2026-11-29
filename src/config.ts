@@ -24,7 +24,6 @@ function booleanEnv(name: string, fallback: boolean): boolean {
 export const TOKEN = requireEnv("DISCORD_TOKEN");
 export const CLIENT_ID = requireEnv("CLIENT_ID");
 export const DEV_GUILD_ID = process.env.DEV_GUILD_ID?.trim() || undefined;
-export const IDLE_TIMEOUT_MS = numberEnv("IDLE_TIMEOUT_MS", 5 * 60 * 1000);
 export const MAX_QUEUE = numberEnv("MAX_QUEUE", 30);
 export const MAX_GLOBAL_QUEUE = numberEnv("MAX_GLOBAL_QUEUE", 200);
 export const MAX_INPUT_LEN = numberEnv("MAX_INPUT_LEN", 350);

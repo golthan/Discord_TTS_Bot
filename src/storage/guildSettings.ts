@@ -35,33 +35,14 @@ function readAllSettings(): GuildSettingsMap {
   }
 }
 
-let writePending = false;
-let writeQueued = false;
-
 function writeAllSettings(data: GuildSettingsMap): void {
   ensureDataFile();
-  cachedSettings = data;
-
-  if (writePending) {
-    writeQueued = true;
-    return;
-  }
-
-  writePending = true;
   const tmpFile = `${SETTINGS_FILE}.tmp`;
-  const payload = JSON.stringify(data, null, 2);
-
-  fs.promises
-    .writeFile(tmpFile, payload, "utf8")
-    .then(() => fs.promises.rename(tmpFile, SETTINGS_FILE))
-    .catch((err) => console.error("[settings] write failed:", err))
-    .finally(() => {
-      writePending = false;
-      if (writeQueued) {
-        writeQueued = false;
-        if (cachedSettings) writeAllSettings(cachedSettings);
-      }
-    });
+  // Finish persisting before /tts-room reports success, even if the app is
+  // immediately stopped and restarted afterwards.
+  fs.writeFileSync(tmpFile, JSON.stringify(data, null, 2), "utf8");
+  fs.renameSync(tmpFile, SETTINGS_FILE);
+  cachedSettings = data;
 }
 
 export function loadGuildSetting(guildId: string): GuildSetting {

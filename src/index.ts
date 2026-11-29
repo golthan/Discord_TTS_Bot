@@ -5,7 +5,7 @@ import { handleTTSCommands } from "./commands/ttsCommands";
 import { handleSlashCommand, registerSlashCommands } from "./commands/slashCommands";
 import { getAllGuildStates } from "./state";
 import { isAbortErr } from "./utils/voiceUtils";
-import { leaveVoice, stopVoiceConnections } from "./voice/connection";
+import { leaveVoice, restoreSavedVoiceRooms, stopVoiceConnections } from "./voice/connection";
 import { reloadAbbreviations } from "./tts/abbreviations";
 import { findLockChannel, HostBusyError, HostLease, trackDiscordClock } from "./utils/hostLease";
 import { disconnectVoiceForShutdown } from "./utils/shutdownVoice";
@@ -100,6 +100,8 @@ client.once(Events.ClientReady, async (c) => {
       notify({ type: "bot:error", message: error.message });
       void shutdown("host-lock-lost", 1);
     });
+    if (shuttingDown || !lease.active) return;
+    await restoreSavedVoiceRooms(c, () => !shuttingDown && Boolean(lease?.active));
     if (shuttingDown || !lease.active) return;
     console.log(`Bot ready: ${c.user.tag} (${c.user.id})`);
     notify({ type: "bot:ready" });
