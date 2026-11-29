@@ -5,8 +5,8 @@ import { clearGuildSetting } from "../storage/guildSettings";
 import { buildTTSHelpParts } from "../tts/help";
 import { normalizeLang } from "../tts/lang";
 import { sleep } from "../utils/sleep";
-import { ensureVoiceConnection, leaveVoice } from "../voice/connection";
-import { enqueueText, saveCurrentGuildState, setVoiceRoom } from "./helpers";
+import { ensureVoiceConnection, leaveVoice, stopRoomPlayback } from "../voice/connection";
+import { enqueueText, getTTSRoomProblem, saveCurrentGuildState, setVoiceRoom } from "./helpers";
 
 type HandleMessageOptions = {
   userCooldown: Map<string, number>;
@@ -115,15 +115,13 @@ export async function handleTTSCommands(
     try {
       await setVoiceRoom(msg.member!, msg.channel.id);
       await msg.reply({
-        content: `✅ Bot đã vào **${vc.name}** và lưu phòng này cho lần bật tiếp theo. Bot sẽ không tự rời phòng khi im lặng.`,
+        content: `✅ Bot đã vào **${vc.name}** và lưu phòng. Chỉ đọc tin nhắn ở kênh chat này khi người gửi ở cùng phòng thoại; không tự rời khi im lặng.`,
         allowedMentions: { repliedUser: false },
       });
     } catch (error) {
       console.warn("[Voice] Không thể chọn phòng:", error);
-      await msg.reply({
-        content: "❌ Không thể vào phòng đã chọn. Kiểm tra quyền View Channel, Connect và Speak rồi thử lại.",
-        allowedMentions: { repliedUser: false },
-      }).catch(() => {});
+      await msg.reply({ content: "❌ Không thể vào hoặc lưu phòng. Kiểm tra quyền View Channel, Connect, Speak rồi thử lại.",
+        allowedMentions: { repliedUser: false } }).catch(() => {});
     }
     return;
   }
@@ -153,6 +151,7 @@ export async function handleTTSCommands(
   }
 
   if (content === "!tts-room-clear") {
+    stopRoomPlayback(msg.guild.id);
     state.preferredVoiceChannelId = null;
     state.preferredTextChannelId = null;
     clearGuildSetting(msg.guild.id);
@@ -167,6 +166,11 @@ export async function handleTTSCommands(
   }
 
   if (content.startsWith("!tts ") || content === "!tts") {
+    const problem = getTTSRoomProblem(msg.guild.id, msg);
+    if (problem) {
+      await msg.reply({ content: problem, allowedMentions: { repliedUser: false } }).catch(() => {});
+      return;
+    }
     const text = content.slice(5).trim();
 
     if (!text) {
@@ -260,9 +264,7 @@ export async function handleTTSCommands(
 
   if (content.startsWith("!")) return;
 
-  if (!vc) return;
-  if (state.preferredVoiceChannelId && vc.id !== state.preferredVoiceChannelId) return;
-  if (state.preferredTextChannelId && msg.channel.id !== state.preferredTextChannelId) return;
+  if (getTTSRoomProblem(msg.guild.id, msg)) return;
 
   if (!state.channelId) {
     try {

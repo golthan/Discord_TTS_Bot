@@ -1,6 +1,6 @@
 # Discord TTS Bot
 
-Bot đọc tin nhắn chat trong voice channel Discord, kèm app desktop (Electron) có nút Bật/Tắt, cửa sổ log, Setting bot và tab chỉnh từ viết tắt. Bấm Bật bot là bot tự vào phòng đã lưu bằng `/tts-room`, kể cả khi không có ai chat. Bot không tự rời phòng khi im lặng. Khi tắt bot hoặc đóng app, bot gửi yêu cầu rời voice ngay, chờ Discord xác nhận rồi thoát.
+Bot đọc tin nhắn chat trong voice channel Discord, kèm app desktop (Electron) có nút Bật/Tắt, cửa sổ log, Setting bot và tab chỉnh từ viết tắt. Bấm Bật bot là bot tự vào phòng đã lưu bằng `/tts-room`, không cần chờ ai chat và không tự rời khi im lặng. Khi tắt bot hoặc đóng app, bot gửi yêu cầu rời voice ngay, chờ Discord xác nhận rồi thoát.
 
 ## Yêu cầu hệ thống
 
@@ -93,11 +93,13 @@ Các thay đổi được lưu vào `data/abbreviations.json` trên **máy của
 
 Ứng dụng chặn mở hai bản trên cùng máy. Giữa nhiều máy, bot dùng thông báo giữ phiên trong **một kênh chat có sẵn** trên Discord để giữ khóa host trước khi xử lý lệnh hoặc đọc tin nhắn. Bản mở sau sẽ báo **“Bot đã được host bởi người khác”** và dừng tiến trình bot của mình, không ngắt voice của người đang host. Nếu nhiều máy bật đồng thời, chúng chọn một máy theo ID tin nhắn khóa.
 
-**Bot không tạo kênh mới và không yêu cầu Manage Channels.** Vào phòng thoại muốn dùng rồi chạy `/tts-room` ở kênh chat tương ứng: bot chuyển vào phòng đó ngay và lưu cả phòng thoại lẫn kênh chat đọc tin. Khóa host không thay đổi cấu hình phòng này.
+**Bot không tạo kênh mới và không yêu cầu Manage Channels.** Vào phòng thoại muốn dùng rồi chạy `/tts-room` ở đúng kênh chat cần đọc: bot vào/chuyển phòng ngay và lưu cả hai kênh. Những lần Bật bot tiếp theo trên cùng máy, bot tự vào phòng này sau khi giành được quyền host, kể cả khi phòng đang trống. Khóa host không đổi cấu hình phòng đọc.
 
-Lần bật tiếp theo trên cùng máy, bot tự tham gia phòng đã lưu ngay sau khi đăng nhập và xác nhận máy này được host. Không cần đợi có người chat, kể cả khi phòng đang trống. Nếu chưa có phòng đã lưu, hãy chạy `/tts-room` một lần khi bot đang bật. Cấu hình phòng lưu riêng trên máy host; máy khác cần chọn phòng một lần. Nếu phòng bị xóa hoặc thiếu quyền vào phòng, app ghi lý do trong log để bạn chọn lại. Bot cần View Channel, Connect và Speak tại phòng thoại.
+**Chỉ đọc đúng cặp phòng thoại + kênh chat đã chọn.** Người gửi phải ở phòng thoại đó và gửi tin trong đúng kênh chat đó. Quy tắc áp dụng cho tin nhắn thường, `!tts` và `/tts`; các lệnh đọc không thể vượt qua bộ lọc. Thread hoặc kênh chat gắn với voice khác cũng bị bỏ qua, trừ khi chính kênh đó đã được chọn bằng `/tts-room`.
 
-Không còn hẹn giờ tự rời phòng khi idle. Bot ở phòng đã chọn đến khi bạn dùng `/tts-room` để chuyển sang phòng khác, tắt bot/đóng app, hoặc chủ động dùng `/tts-leave`. Khi kết nối voice tạm thời bị gián đoạn, bot thử kết nối lại phòng hiện tại; chuyển phòng hoặc tắt bot sẽ hủy yêu cầu vào lại phòng cũ. `/tts-room-clear` bỏ cấu hình phòng đã lưu, không làm bot rời phòng ngay.
+Nếu máy host chưa lưu phòng hoặc đã chạy `/tts-room-clear`, bot không đọc bất kỳ kênh nào. Chạy `/tts-room` một lần để thiết lập; `/tts-room-show` xem lại cặp kênh đang chọn. Cấu hình phòng lưu riêng trên mỗi máy trong `data/guild-settings.json`, không đồng bộ sang host khác. Nếu phòng đã lưu bị xóa hoặc bot thiếu quyền vào, app ghi lý do vào log để bạn chọn lại; không tự chọn phòng khác.
+
+Không có hẹn giờ rời voice khi idle. Đổi phòng bằng `/tts-room` sẽ dừng nội dung đang đọc, xóa hàng đợi cũ và lưu phòng mới trước khi trả lời thành công. Chỉ đổi kênh chat trên cùng phòng thoại cũng xóa hàng đợi của kênh chat cũ. Tắt bot/đóng app hoặc chủ động dùng `/tts-leave` sẽ rời voice. `/tts-room-clear` dừng đọc và bỏ cấu hình nhưng giữ bot trong voice cho tới khi bạn chuyển phòng hoặc tắt bot.
 
 1. Nếu bot ở nhiều server, kiểm tra host dùng **server có ID nhỏ nhất**, rồi chọn kênh text có ID nhỏ nhất mà bot có đủ **View Channel**, **Send Messages**, **Read Message History**. Log trong app cho biết kênh được dùng. Tất cả máy dùng cùng bot chọn cùng kênh, kể cả khi cấu hình `/tts-room` lưu trên mỗi máy khác nhau.
 2. Trong kênh này có thông báo “Discord TTS Bot: thông báo giữ phiên host”, không nhắc tên ai và tắt thông báo đẩy. Bot làm mới thông báo mỗi 10 giây, xóa thông báo cũ và xóa khi tắt bình thường. Có thể chat như bình thường; đừng xóa thông báo giữ phiên khi bot đang hoạt động.
@@ -143,7 +145,7 @@ npm install
 npm run dist:share
 ```
 
-Nếu đã clone và cài thư viện thì chỉ cần chạy `npm run dist:share`. Lệnh tự biên dịch, bỏ cấu hình nhúng, tạo `.exe` portable và tập hợp thư mục:
+Nếu đã clone và cài thư viện thì chỉ cần chạy `npm run dist:share`. Lệnh tự biên dịch, loại cấu hình nhúng khỏi bản chia sẻ, tạo `.exe` portable và tập hợp thư mục:
 
 ```text
 release/
@@ -173,7 +175,15 @@ Kết quả là thư mục `release/Discord_TTS_Bot/`, chứa `Discord_TTS_Bot.e
 
 **Bản này chứa token có thể trích xuất được. Chỉ gửi cho người được phép điều khiển bot, không đăng công khai.** Dùng `npm run dist:share` cho bản công khai/khách hàng tự nhập cấu hình.
 
-Hai bản có thư mục đầu ra riêng; thư mục `release/personal` và `release/share` chứa đầu ra trung gian của electron-builder. Không chạy đồng thời hai lệnh đóng gói vì chúng dùng chung `desktop/embedded-env.json`.
+Hai bản có thư mục đầu ra riêng; thư mục `release/personal` và `release/share` chứa đầu ra trung gian của electron-builder. Mỗi lần build cá nhân chụp một bản cấu hình riêng, đóng gói vào `resources/embedded-env.json`, rồi dọn bản tạm sau khi xong. Bản chia sẻ luôn loại cấu hình này và không xóa file cấu hình mà một build khác đang đọc. Không cần chạy `npm run prepare-env` trước hai lệnh đóng gói.
+
+Script dùng khóa `release/.desktop-build.lock` để tránh hai lệnh đóng gói chạy chồng lên nhau. Nếu có build khác đang chạy, chờ nó kết thúc rồi chạy lại. Nếu terminal hoặc máy đã bị tắt đột ngột và không còn tiến trình build nào, có thể xóa khóa còn sót:
+
+```powershell
+Remove-Item -LiteralPath .\release\.desktop-build.lock
+```
+
+Nếu bản cũ báo `ENOENT ... desktop/embedded-env.json`, đó có thể là do `dist:share` đã xóa file dùng chung trong lúc `dist` còn đóng gói. Bản mới không còn dùng file chung này. Chờ mọi lệnh build cũ kết thúc, rồi chạy lại `npm run dist` hoặc `npm run dist:share`.
 
 `.env`, `desktop/embedded-env.json`, `data/` và `release/` đều được Git bỏ qua. Không commit token vào README hay mã nguồn.
 
@@ -187,7 +197,7 @@ App desktop lưu `.env` đã chỉnh (khi chạy bản đóng gói), `data/` (c�
 
 Khi chạy `npm run desktop`, Setting bot lưu trực tiếp vào `.env` của dự án và giữ lại comment cùng các biến khác. Khi chạy `.exe`, cấu hình đã lưu trong thư mục dữ liệu được ưu tiên hơn `.env` cạnh `.exe`, rồi đến cấu hình nhúng. Nhiều bản `.exe` của cùng app trong cùng tài khoản Windows dùng chung dữ liệu đã lưu; nếu dùng bản chia sẻ trên máy đã cấu hình WTRFMF trước đó, app vẫn nhớ cấu hình cũ.
 
-Tắt bot bằng nút hoặc đóng cửa sổ sẽ gửi lệnh rời voice ngay; app chỉ chờ tối đa 4 giây để Discord xác nhận. Nếu mất mạng, tiến trình bị ép tắt hoặc máy mất điện thì không thể bảo đảm Discord cập nhật tức thì. Biến `IDLE_TIMEOUT_MS` trong `.env` cũ không còn được sử dụng và có thể xóa; bot không tự rời phòng vì thiếu nội dung đọc.
+Tắt bot bằng nút hoặc đóng cửa sổ sẽ gửi lệnh rời voice ngay; app chỉ chờ tối đa 4 giây để Discord xác nhận. Nếu mất mạng, tiến trình bị ép tắt hoặc máy mất điện thì không thể bảo đảm Discord cập nhật tức thì. `IDLE_TIMEOUT_MS` trong `.env` cũ không còn được sử dụng và có thể xóa. Bot thử vào lại phòng hiện tại khi kết nối voice tạm thời bị gián đoạn; chuyển phòng hoặc tắt bot sẽ hủy việc vào lại phòng cũ.
 
 ## Kiểm tra thay đổi
 
@@ -195,7 +205,7 @@ Tắt bot bằng nút hoặc đóng cửa sổ sẽ gửi lệnh rời voice nga
 npm test
 ```
 
-Lệnh biên dịch và kiểm tra lưu cấu hình, từ viết tắt, tranh khóa host đồng thời, khóa hết hạn, tự vào phòng đã lưu, giữ voice sau khi im lặng, chuyển phòng lúc đang đọc và xác nhận rời voice bằng Discord giả lập; không đăng nhập bot thật. Để kiểm tra thực tế, dùng bot test trên server riêng, thử bật từ hai máy, chạy `/tts-room` để đổi phòng và thử Tắt bot/đóng cửa sổ khi bot đang ở voice.
+Lệnh biên dịch và kiểm tra lưu cấu hình, từ viết tắt, tranh khóa host, đường khởi động thật, khôi phục phòng đã lưu, giữ kết nối sau 24 giờ im lặng giả lập và giới hạn kênh đọc qua tin nhắn thường/`!tts`/`/tts`. Các kiểm thử dùng Discord giả lập, không đăng nhập bot thật. Để kiểm tra thực tế, chọn phòng bằng `/tts-room`, thử chat ở kênh khác, tắt/bật lại bot và kiểm tra bot tự vào đúng phòng đã lưu.
 
 Kiểm tra thêm thao tác giao diện bằng cửa sổ Electron ẩn với cấu hình giả:
 
@@ -209,7 +219,8 @@ npm run test:ui
 | --- | --- |
 | `src/` | Mã nguồn bot (TypeScript) |
 | `desktop/` | App Electron: `main.js` quản lý tiến trình bot, `renderer/` là giao diện |
-| `scripts/prepare-env.js` | Nhúng `.env` vào app trước khi đóng gói |
+| `scripts/build-desktop.js` | Biên dịch, giữ khóa build và đóng gói cấu hình riêng cho từng lần chạy |
+| `scripts/prepare-env.js` | Lệnh cũ tạo `desktop/embedded-env.json`; quy trình build mới không cần và không đóng gói file này |
 | `scripts/package-folder.js` | Gom `.exe`, mẫu cấu hình và hướng dẫn vào thư mục chia sẻ |
 | `src/tts/abbreviations.json` | Danh sách từ viết tắt mặc định |
 | `src/utils/hostLease.ts` | Điều phối một máy host qua kênh chat có sẵn trên Discord |

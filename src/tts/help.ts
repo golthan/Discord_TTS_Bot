@@ -51,8 +51,9 @@ const TTS_RULES = {
   room: [
     "Bot only reads when you are in the configured voice room",
     "and sending messages in the configured text channel",
-    "Use /tts-room to move the bot immediately and save the room",
-    "Starting the bot rejoins the saved room; silence never disconnects it",
+    "These rules also apply to !tts and /tts; no room configured means no reading",
+    "Use /tts-room to move immediately and save the room for automatic join on startup",
+    "Silence never disconnects the bot; /tts-leave or stopping the app leaves voice",
   ],
 };
 

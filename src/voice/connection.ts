@@ -8,10 +8,6 @@ let stopping = false;
 export function stopVoiceConnections(): void { stopping = true; }
 export function voiceConnectionsStopping(): boolean { return stopping; }
 
-function cancelled(): Error {
-  return new Error("Yêu cầu kết nối đã bị hủy hoặc phòng thoại đã được thay đổi.");
-}
-
 function attachConnectionListeners(guild: Guild): void {
   const state = getState(guild.id);
   const connection = state.connection;
@@ -28,7 +24,6 @@ function attachConnectionListeners(guild: Guild): void {
         next.status !== VoiceConnectionStatus.Destroyed) return;
     const channelId = connection.joinConfig.channelId ?? state.channelId;
     const token = state.playToken;
-    // Detach ownership before destroying so deliberate leaves never reconnect.
     state.connection = null;
     state.connectionListenersAttached = false;
     try { connection.destroy(); } catch {}
@@ -43,6 +38,7 @@ function attachConnectionListeners(guild: Guild): void {
 async function reconnectVoice(guild: Guild, channelId: string, token: number): Promise<void> {
   const state = getState(guild.id);
   while (!stopping && state.playToken === token && !state.connection) {
+    touchState(guild.id);
     const attempt = state.reconnectAttempts++;
     await sleep(Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5)));
     if (stopping || state.playToken !== token || state.connection) return;
@@ -69,13 +65,18 @@ async function connectVoiceChannel(
   if (stopping) throw new Error("Bot đang tắt.");
   const state = getState(channel.guild.id);
   touchState(channel.guild.id);
-  if (state.connection?.state.status === VoiceConnectionStatus.Ready && state.channelId === channel.id) {
+  const currentId = state.connection?.joinConfig.channelId ?? state.channelId;
+  if (state.connection?.state.status === VoiceConnectionStatus.Ready && currentId === channel.id) {
+    state.channelId = channel.id;
     return state;
   }
   if (channel.joinable === false) throw new Error("Bot không có quyền hoặc không thể vào phòng thoại này.");
-  if (state.channelId && state.channelId !== channel.id) {
+  if (currentId && currentId !== channel.id) {
     if (!allowMove) throw new Error("Bot đang ở phòng khác. Dùng /tts-room để chuyển phòng.");
     leaveVoice(channel.guild.id, "switch-room");
+  }
+  if (state.connection?.state.status === VoiceConnectionStatus.Destroyed) {
+    leaveVoice(channel.guild.id, "replace-destroyed");
   }
   const token = state.playToken;
   const connection = state.connection ?? joinVoiceChannel({
@@ -84,16 +85,18 @@ async function connectVoiceChannel(
   });
   state.connection = connection;
   state.channelId = channel.id;
-  connection.subscribe(state.player);
   try {
+    connection.subscribe(state.player);
     await entersState(connection, VoiceConnectionStatus.Ready, 20_000);
-    if (stopping || state.connection !== connection || state.playToken !== token) throw cancelled();
+    if (stopping || state.connection !== connection || state.playToken !== token) {
+      throw new Error("Yêu cầu kết nối đã bị hủy hoặc phòng thoại đã được thay đổi.");
+    }
     state.reconnectAttempts = 0;
     attachConnectionListeners(channel.guild);
-    console.log("[Voice][" + channel.guild.name + "] Đã vào " + channel.name + "; ở lại cho đến khi chuyển phòng hoặc tắt bot.");
+    console.log("[Voice][" + channel.guild.name + "] Đã vào " + channel.name + "; không tự rời khi im lặng.");
     return state;
   } catch (error) {
-    // A previous pending join must not destroy a newer room connection.
+    // Never let a cancelled join destroy a newer room's connection.
     if (state.connection === connection) {
       state.connection = null;
       state.channelId = null;
@@ -110,11 +113,10 @@ async function connectVoiceChannel(
 }
 
 export async function ensureVoiceConnection(member: GuildMember): Promise<ReturnType<typeof getState>> {
-  const channel = member.voice.channel;
-  if (!channel) throw new Error("You need to join a voice channel first.");
   const state = getState(member.guild.id);
-  if (state.preferredVoiceChannelId && channel.id !== state.preferredVoiceChannelId) {
-    throw new Error("This server is locked to another voice channel.");
+  const channel = member.voice.channel;
+  if (!channel || channel.id !== state.preferredVoiceChannelId) {
+    throw new Error("Chỉ được dùng phòng thoại đã chọn bằng /tts-room.");
   }
   return connectVoiceChannel(channel);
 }
@@ -131,7 +133,7 @@ export async function restoreSavedVoiceRooms(client: Client, canConnect: () => b
     const state = getState(guild.id);
     const channelId = state.preferredVoiceChannelId;
     if (!channelId) {
-      console.log("[Voice][" + guild.name + "] Chưa lưu phòng thoại trên máy này. Vào phòng và dùng /tts-room một lần.");
+      console.log("[Voice][" + guild.name + "] Chưa lưu phòng. Chạy /tts-room trong kênh chat cần đọc; bot sẽ không đọc kênh khác.");
       return;
     }
     try {
@@ -148,16 +150,21 @@ export async function restoreSavedVoiceRooms(client: Client, canConnect: () => b
   }));
 }
 
-export function leaveVoice(guildId: string, reason = "manual"): void {
+export function stopRoomPlayback(guildId: string): void {
   const state = getState(guildId);
-  touchState(guildId);
   state.playToken++;
-  state.reconnectAttempts = 0;
   clearStateQueue(state);
   state.playing = false;
   state.processing = false;
   state.recentlyQueuedText.clear();
   try { state.player.stop(true); } catch {}
+}
+
+export function leaveVoice(guildId: string, reason = "manual"): void {
+  const state = getState(guildId);
+  touchState(guildId);
+  stopRoomPlayback(guildId);
+  state.reconnectAttempts = 0;
   const connection = state.connection;
   state.connection = null;
   state.channelId = null;
