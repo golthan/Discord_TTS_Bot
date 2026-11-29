@@ -1,5 +1,6 @@
 import type { Message, ChatInputCommandInteraction } from "discord.js";
 import { replaceEmoji } from "./emoji";
+import { expandAbbreviations } from "./abbreviations";
 
 export type MentionContext = Message | ChatInputCommandInteraction;
 
@@ -36,8 +37,7 @@ export async function replaceUserMentions(text: string, ctx: MentionContext): Pr
 }
 
 export function applyVietnameseRules(text: string): string {
-  return text
-    .replace(/\b(dm|dcm|dmm)(?:\1)*\b/gi, " địt mẹ mày ")
+  const normalized = text
     .replace(/(?:=>|->)/g, " suy ra ")
     .replace(/\.{3,}/g, " ý tui là ")
     .replace(/,{3,}/g, " thực ra là ")
@@ -51,32 +51,11 @@ export function applyVietnameseRules(text: string): string {
     .replace(/\._\./g, " khúm núm ")
     .replace(/(^|\s)d:(?=\s|$|\)+|\(+|\]+|[a-zA-Z0-9_])/gi, "$1 âu nâu ")
     .replace(/(^|\s)c:(?=\s|$|\)+|\(+|\]+|[a-zA-Z0-9_])/gi, "$1 âu dia ")
-    .replace(/(^|\s)k{2,}(\s|$)/gi, "$1keke$2")
     .replace(/(^|\s)\?+(\s|$)/g, " hả ")
     .replace(/(^|\s)\!+(\s|$)/g, " nói lại xem nào ")
     .replace(/(^|\s)\^{2,}(\s|$)/g, " hihi ")
-    .replace(/(^|\s)@{2,}(\s|$)/g, " hoảng loạn ")
-    .replace(/(^|\s)dz(\s|$)/gi, "$1đẹp trai$2")
-    .replace(/(^|\s)hqua(\s|$)/gi, "$1hôm qua$2")
-    .replace(/(^|\s)hqa(\s|$)/gi, "$1hôm qua$2")
-    .replace(/(^|\s)hnay(\s|$)/gi, "$1hôm nay$2")
-    .replace(/(^|\s)gg(\s|$)/gi, "$1google$2")
-    .replace(/(^|\s)qq(\s|$)/gi, "$1quần què$2")
-    .replace(/(^|\s)dc(\s|$)/gi, "$1được$2")
-    .replace(/(^|\s)ko(\s|$)/gi, "$1không$2")
-    .replace(/(^|\s)k(\s|$)/gi, "$1không$2")
-    .replace(/(^|\s)vs(\s|$)/gi, "$1với$2")
-    .replace(/(^|\s)zs(\s|$)/gi, "$1với$2")
-    .replace(/(^|\s)mn(\s|$)/gi, "$1mọi người$2")
-    .replace(/(^|\s)ae(\s|$)/gi, "$1anh em$2")
-    .replace(/(^|\s)ce(\s|$)/gi, "$1chị em$2")
-    .replace(/(^|\s)r(\s|$)/gi, "$1rồi$2")
-    .replace(/(^|\s)a(\s|$)/gi, "$1anh$2")
-    .replace(/(^|\s)e(\s|$)/gi, "$1em$2")
-    .replace(/(^|\s)c(\s|$)/gi, "$1chị$2")
-    .replace(/(^|\s)m(\s|$)/gi, "$1mày$2")
-    .replace(/(^|\s)t(\s|$)/gi, "$1tao$2")
-    .replace(/(^|\s)h(\s|$)/gi, "$1giờ$2");
+    .replace(/(^|\s)@{2,}(\s|$)/g, " hoảng loạn ");
+  return expandAbbreviations(normalized);
 }
 
 export function sanitizeForTTS(input: string, lang = "vi"): string {

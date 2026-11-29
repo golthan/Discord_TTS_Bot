@@ -1,10 +1,12 @@
 # Đổi tên file này thành:  .env
-# rồi đặt nó CÙNG THƯ MỤC với DiscordTTSBot-Share.exe
+# rồi đặt nó CÙNG THƯ MỤC với Discord_TTS_Bot.exe
 #
-# Chỉ 2 dòng dưới đây là bắt buộc.
+# Hoặc nhập trực tiếp trong nút Setting bot trên ứng dụng.
+# Với bản WTRFMF đã nhúng cấu hình, giữ nguyên cấu hình mặc định.
 
 DISCORD_TOKEN=dan_token_cua_bot_vao_day
 CLIENT_ID=dan_client_id_vao_day
+DEV_GUILD_ID=dan_id_server_da_them_bot_vao_day
 
 # ── Tuỳ chọn (xoá đi cũng được, sẽ dùng giá trị mặc định) ──
 # IDLE_TIMEOUT_MS=300000

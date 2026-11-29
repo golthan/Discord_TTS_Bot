@@ -4,6 +4,10 @@ import { clearStateQueue, getState, touchState } from "../state";
 import { sleep } from "../utils/sleep";
 import { isAbortErr } from "../utils/voiceUtils";
 
+let stopping = false;
+export function stopVoiceConnections(): void { stopping = true; }
+export function voiceConnectionsStopping(): boolean { return stopping; }
+
 function attachConnectionListeners(guild: Guild): void {
   const state = getState(guild.id);
   if (!state.connection || state.connectionListenersAttached) return;
@@ -33,8 +37,9 @@ function attachConnectionListeners(guild: Guild): void {
       }
 
       state.reconnectAttempts++;
+      const playToken = state.playToken;
       await sleep(1000 * state.reconnectAttempts);
-
+      if (stopping || state.playToken !== playToken) return;
       await reconnectVoiceByGuild(guild);
       return;
     }
@@ -57,6 +62,7 @@ function attachConnectionListeners(guild: Guild): void {
 }
 
 async function reconnectVoiceByGuild(guild: Guild): Promise<void> {
+  if (stopping) return;
   const state = getState(guild.id);
   const voiceChannelId = state.preferredVoiceChannelId ?? state.channelId;
 
@@ -98,6 +104,7 @@ async function reconnectVoiceByGuild(guild: Guild): Promise<void> {
 export async function ensureVoiceConnection(
   member: GuildMember,
 ): Promise<ReturnType<typeof getState>> {
+  if (stopping) throw new Error("Bot đang tắt.");
   const vc = member.voice.channel as VoiceBasedChannel | null;
 
   if (!vc) throw new Error("You need to join a voice channel first.");

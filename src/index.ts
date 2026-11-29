@@ -5,11 +5,19 @@ import { handleTTSCommands } from "./commands/ttsCommands";
 import { handleSlashCommand, registerSlashCommands } from "./commands/slashCommands";
 import { getAllGuildStates } from "./state";
 import { isAbortErr } from "./utils/voiceUtils";
-import { leaveVoice } from "./voice/connection";
+import { leaveVoice, stopVoiceConnections } from "./voice/connection";
+import { reloadAbbreviations } from "./tts/abbreviations";
+import { findLockChannel, HostBusyError, HostLease, trackDiscordClock } from "./utils/hostLease";
+import { disconnectVoiceForShutdown } from "./utils/shutdownVoice";
 
 const USER_COOLDOWN_RETENTION_MS = 30 * 60 * 1000;
 const userCooldown = new Map<string, number>();
 let shuttingDown = false;
+let lease: HostLease | null = null;
+
+function notify(message: object): void {
+  if (process.connected) process.send?.(message, () => {});
+}
 
 const client = new Client({
   intents: [
@@ -19,6 +27,7 @@ const client = new Client({
     GatewayIntentBits.GuildVoiceStates,
   ],
 });
+trackDiscordClock(client);
 
 const userCooldownCleanupTimer = setInterval(
   () => {
@@ -34,6 +43,7 @@ const userCooldownCleanupTimer = setInterval(
 userCooldownCleanupTimer.unref();
 
 client.on("messageCreate", async (msg: Message) => {
+  if (shuttingDown || !lease?.active) return;
   try {
     if (msg.author.bot) return;
     if (!msg.guild) return;
@@ -57,6 +67,7 @@ client.on("messageCreate", async (msg: Message) => {
 });
 
 client.on("interactionCreate", async (interaction: Interaction) => {
+  if (shuttingDown || !lease?.active) return;
   if (!interaction.isChatInputCommand()) return;
 
   try {
@@ -78,34 +89,48 @@ client.on("interactionCreate", async (interaction: Interaction) => {
 
 // ── Ready ─────────────────────────────────────────────────────
 client.once(Events.ClientReady, async (c) => {
-  console.log(`Bot ready: ${c.user.tag} (${c.user.id})`);
-
-  await registerSlashCommands(CLIENT_ID, DEV_GUILD_ID);
+  try {
+    if (c.user.id !== CLIENT_ID) throw new Error("CLIENT_ID không khớp bot của DISCORD_TOKEN.");
+    reloadAbbreviations();
+    const channel = await findLockChannel(c);
+    if (shuttingDown) return;
+    lease = new HostLease(channel, c.user.id);
+    await lease.acquire((error) => {
+      console.error(`[host] ${error.message}`);
+      notify({ type: "bot:error", message: error.message });
+      void shutdown("host-lock-lost", 1);
+    });
+    if (shuttingDown || !lease.active) return;
+    console.log(`Bot ready: ${c.user.tag} (${c.user.id})`);
+    notify({ type: "bot:ready" });
+    await registerSlashCommands(CLIENT_ID, DEV_GUILD_ID);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`[startup] ${message}`);
+    notify({ type: error instanceof HostBusyError ? "bot:occupied" : "bot:error", message });
+    await shutdown("startup-failed", 1);
+  }
 });
 
 // ── Shutdown ──────────────────────────────────────────────────
-async function shutdown(signal: string): Promise<void> {
+async function shutdown(signal: string, exitCode = 0): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
 
   console.log(`[shutdown] received ${signal}`);
+  stopVoiceConnections();
+  const forceExit = setTimeout(() => process.exit(exitCode), 6500);
+  forceExit.unref();
 
   try {
-    const states = getAllGuildStates();
-    for (const [guildId] of states) {
-      try {
-        leaveVoice(guildId, `shutdown:${signal}`);
-      } catch (err) {
-        console.error(`[shutdown] leaveVoice failed for guild ${guildId}`, err);
-      }
-    }
-
+    await disconnectVoiceForShutdown(client, getAllGuildStates(), leaveVoice, signal);
     userCooldown.clear();
-    client.destroy();
+    await lease?.release();
+    await client.destroy();
   } catch (err) {
     console.error("[shutdown] error", err);
   } finally {
-    process.exit(0);
+    process.exit(exitCode);
   }
 }
 
@@ -116,6 +141,17 @@ process.on("SIGTERM", () => void shutdown("SIGTERM"));
 // shell asks for a graceful shutdown over the IPC channel instead.
 process.on("message", (msg: unknown) => {
   if (msg === "shutdown") void shutdown("ipc");
+  if (msg === "reload-abbreviations" && !shuttingDown) {
+    try {
+      reloadAbbreviations();
+      console.log("[tts] Đã cập nhật từ viết tắt cho các tin nhắn tiếp theo.");
+    } catch (error) { console.error("[tts] Không thể cập nhật từ viết tắt:", error); }
+  }
 });
+process.on("disconnect", () => void shutdown("parent-disconnected"));
 
-void client.login(TOKEN);
+void client.login(TOKEN).catch((error: Error) => {
+  console.error(`[login] ${error.message}`);
+  notify({ type: "bot:error", message: "Không đăng nhập được Discord. Kiểm tra token, intents và kết nối mạng." });
+  void shutdown("login-failed", 1);
+});

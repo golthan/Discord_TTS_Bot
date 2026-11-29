@@ -16,6 +16,7 @@
       </div>
 
       <div class="actions">
+        <button id="settingsBtn" class="btn btn--ghost">Setting bot</button>
         <button id="startBtn" class="btn btn--start">Bật bot</button>
         <button id="stopBtn" class="btn btn--stop" disabled>Tắt bot</button>
       </div>
@@ -37,9 +38,63 @@
       </div>
     </section>
 
+    <nav class="tabs" aria-label="Nội dung ứng dụng">
+      <button id="logTab" class="tab tab--active" aria-pressed="true">Hoạt động</button>
+      <button id="wordsTab" class="tab" aria-pressed="false">Từ viết tắt</button>
+    </nav>
+    <p id="feedback" class="feedback" role="status" hidden></p>
     <main>
-      <div id="log" class="log" role="log" aria-live="polite"></div>
+      <section id="logPanel" class="panel">
+        <div id="log" class="log" role="log" aria-live="polite"></div>
+      </section>
+      <section id="wordsPanel" class="panel words" hidden aria-labelledby="wordsTab">
+        <div class="section-heading">
+          <div><h2>Từ viết tắt và cách đọc</h2>
+            <p>Chỉ áp dụng khi máy của bạn đang host bot, không đồng bộ sang máy khác. Bấm Lưu để áp dụng cho tin nhắn tiếp theo.</p></div>
+          <button id="addWordBtn" class="btn btn--ghost">+ Thêm từ</button>
+        </div>
+        <div class="words-list">
+          <table><thead><tr><th>Từ viết tắt</th><th>Bot sẽ đọc</th><th><span class="sr-only">Thao tác</span></th></tr></thead>
+            <tbody id="wordRows"></tbody></table>
+        </div>
+        <div class="form-actions">
+          <span id="wordCount" class="hint"></span>
+          <button id="defaultWordsBtn" class="btn btn--ghost">Khôi phục mặc định</button>
+          <button id="saveWordsBtn" class="btn btn--start">Lưu từ viết tắt</button>
+        </div>
+      </section>
     </main>
+
+    <dialog id="settingsDialog" aria-labelledby="settingsTitle">
+      <form id="settingsForm">
+        <h2 id="settingsTitle">Setting bot</h2>
+        <p class="notice">Nếu sử dụng bot của server WTRFMF thì giữ nguyên cấu hình hiện có. Muốn mang sang server khác, hãy tạo bot riêng và thay cả ba thông tin bên dưới.</p>
+        <p class="hint">Tạo bot và lấy Token, Client ID tại <a href="https://discord.com/developers/applications" target="_blank" rel="noreferrer">Discord Developer Portal</a>.</p>
+        <label class="field" for="tokenInput">DISCORD_TOKEN — Token của bot
+          <input id="tokenInput" type="password" autocomplete="off" maxlength="256" />
+          <span id="tokenHint" class="hint">Để trống để giữ token hiện tại.</span>
+        </label>
+        <label class="field" for="clientInput">CLIENT_ID — ID ứng dụng của bot
+          <input id="clientInput" type="text" inputmode="numeric" required pattern="[0-9]{17,20}" maxlength="20" autocomplete="off" />
+          <span class="hint">Application ID trong trang General Information của ứng dụng Discord.</span>
+        </label>
+        <label class="field" for="guildInput">DEV_GUILD_ID — ID server đã thêm bot
+          <input id="guildInput" type="text" inputmode="numeric" required pattern="[0-9]{17,20}" maxlength="20" autocomplete="off" />
+          <span class="hint">Trong Discord, mở User Settings → Advanced → bật Developer Mode. Sau đó nhấp phải tên server → Copy Server ID.</span>
+        </label>
+        <p id="configFeedback" class="hint" role="status"></p>
+        <p class="hint">Tắt bot trước khi đổi cấu hình. Token để trống sẽ được giữ nguyên. Bản chia sẻ không nhúng token cần nhập cấu hình ở lần đầu.</p>
+        <div class="form-actions">
+          <button id="resetConfigBtn" type="button" class="btn btn--ghost">Dùng cấu hình mặc định</button>
+          <button id="cancelSettingsBtn" type="button" class="btn btn--ghost">Đóng</button>
+          <button id="saveConfigBtn" type="submit" class="btn btn--start">Lưu cấu hình</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="noticeDialog" aria-labelledby="noticeTitle">
+      <h2 id="noticeTitle">Thông báo</h2><p id="noticeText"></p>
+      <form method="dialog"><button class="btn btn--ghost">Đóng</button></form>
+    </dialog>
 
     <script src="renderer.js"></script>
   </body>

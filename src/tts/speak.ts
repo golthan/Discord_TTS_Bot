@@ -122,6 +122,7 @@ export async function speakTTS(guildId: string, text: string): Promise<void> {
       if (state.playToken !== token) return;
 
       const buf = await prefetch;
+      if (state.playToken !== token) return;
       if (i + 1 < parts.length && state.playToken === token) prefetch = fetchPart(parts[i + 1]);
 
       if (!isConnectionReady(state)) {

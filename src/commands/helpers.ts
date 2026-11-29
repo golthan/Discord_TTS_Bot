@@ -5,6 +5,7 @@ import { saveGuildSetting, type GuildSetting } from "../storage/guildSettings";
 import { type MentionContext, replaceUserMentions, sanitizeForTTS } from "../tts/sanitize";
 import { isDuplicateSpam, isGuildFlood } from "../utils/antiSpam";
 import { processQueue } from "../voice/queue";
+import { voiceConnectionsStopping } from "../voice/connection";
 
 export type { MentionContext };
 
@@ -70,20 +71,21 @@ export async function enqueueText(
   rawText: string,
   ctx: MentionContext,
 ): Promise<boolean> {
+  if (voiceConnectionsStopping()) return false;
   const state = getState(guildId);
 
   if (isGuildFlood(guildId)) return false;
   if (!canEnqueueGlobal(MAX_GLOBAL_QUEUE)) return false;
 
   let text = await replaceUserMentions(rawText, ctx);
+  if (voiceConnectionsStopping()) return false;
 
   if (!("commandName" in ctx)) {
     const msg = ctx as Message;
     const mediaDesc = buildMediaDescription(msg);
 
     if (mediaDesc) {
-      const sanitizedText = sanitizeForTTS(text, state.lang).trim();
-      const combined = sanitizedText ? `${sanitizedText}, ${mediaDesc}` : mediaDesc;
+      const combined = text.trim() ? `${text}, ${mediaDesc}` : mediaDesc;
       text = sanitizeForTTS(combined, state.lang);
     } else {
       text = sanitizeForTTS(text, state.lang);

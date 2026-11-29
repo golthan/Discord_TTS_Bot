@@ -1,14 +1,14 @@
 # Discord TTS Bot
 
-Bot đọc tin nhắn chat trong voice channel Discord, kèm một app desktop (Electron) có nút Bật/Tắt và cửa sổ log.
+Bot đọc tin nhắn chat trong voice channel Discord, kèm app desktop (Electron) có nút Bật/Tắt, cửa sổ log, Setting bot và tab chỉnh từ viết tắt. Khi tắt bot hoặc đóng app, bot gửi yêu cầu rời voice ngay, chờ Discord xác nhận rồi thoát; không chờ hết thời gian idle.
 
 ## Yêu cầu hệ thống
 
 | Thứ cần có | Phiên bản | Ghi chú |
 | --- | --- | --- |
-| [Node.js](https://nodejs.org) | >= 20 (đang dùng v24) | Kèm sẵn `npm` |
+| [Node.js](https://nodejs.org) | >= 22.12 (khuyên dùng v24 LTS) | Kèm sẵn `npm`; chỉ máy dev/build cần cài |
 | Git | bất kỳ | Để clone repo |
-| Windows | 10/11 x64 | Chỉ cần khi build `.exe` (`npm run dist`) |
+| Windows | 10/11 x64 | Để chạy app `.exe` và đóng gói |
 | ffmpeg | — | **Không cần cài riêng**, đã có sẵn qua `ffmpeg-static` |
 
 ## Thư viện cần cài
@@ -54,12 +54,54 @@ npm i -g pm2                          # cho ecosystem.config.js, khi deploy lên
 
 ## Chạy ở chế độ dev
 
-```bash
+```powershell
 npm install
-cp .env.example .env   # rồi điền DISCORD_TOKEN và CLIENT_ID
+Copy-Item .env.example .env  # chỉ chạy nếu chưa có .env
 npm run dev            # chạy bot bằng terminal, không có giao diện
 npm run desktop        # chạy app desktop có giao diện
 ```
+
+Điền cấu hình trong `.env` trước khi chạy terminal. Với desktop, có thể mở app rồi bấm **Setting bot** để nhập trực tiếp; không cần tự tạo `.env` trước. Giữ nguyên `.env` hiện có nếu đang dùng bot của WTRFMF.
+
+Nếu PowerShell báo `npm.ps1 cannot be loaded because running scripts is disabled`, chạy một lần cho tài khoản hiện tại rồi thử lại:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+```
+
+## Setting bot và từ viết tắt
+
+Bấm **Setting bot** để mở cửa sổ chỉnh ba thông tin:
+
+| Trường | Cách lấy |
+| --- | --- |
+| `DISCORD_TOKEN` | Discord Developer Portal → ứng dụng → Bot → Token |
+| `CLIENT_ID` | Discord Developer Portal → ứng dụng → General Information → Application ID |
+| `DEV_GUILD_ID` | Discord → User Settings → Advanced → bật Developer Mode → nhấp phải tên server đã thêm bot → Copy Server ID |
+
+Tạo ứng dụng/bot tại [Discord Developer Portal](https://discord.com/developers/applications), bật **Message Content Intent** trong trang Bot và mời bot vào server với quyền xem/gửi tin nhắn, đọc lịch sử, kết nối và nói trong voice. Không cần quyền Manage Channels.
+
+Nếu dùng bot của server **WTRFMF**, giữ nguyên các giá trị hiện có. Muốn dùng bot riêng cho server khác, tạo bot rồi thay cả ba trường. Token hiện tại không hiện lại trên giao diện; **để trống ô token để giữ nguyên**, chỉ nhập khi muốn đổi. Tắt bot trước khi lưu cấu hình mới, rồi bấm **Bật bot**. Nút **Dùng cấu hình mặc định** khôi phục cấu hình đi kèm bản app; khi chạy từ mã nguồn, đó là `.env` được đọc lúc mở app.
+
+Tab **Từ viết tắt** hiển thị hai cột: từ viết tắt và cách đọc đầy đủ. Thêm, sửa hoặc xóa dòng rồi bấm **Lưu từ viết tắt**. Thay đổi áp dụng cho các tin nhắn tiếp theo; những câu đã vào hàng đợi giữ cách đọc cũ. Không phân biệt hoa/thường, hỗ trợ từ sát dấu câu, không thay bên trong từ dài hơn và không thay lặp lại phần văn bản vừa được mở rộng. Danh sách này dùng khi đọc tiếng Việt.
+
+Mặc định lấy từ [src/tts/abbreviations.json](src/tts/abbreviations.json), được tách từ các quy tắc có sẵn trong `src/tts/sanitize.ts`. Cách đọc biểu cảm/ký hiệu vẫn nằm trong `sanitize.ts`. Bấm **Khôi phục mặc định** để nạp lại danh sách gốc, rồi **Lưu từ viết tắt** để áp dụng. Giới hạn 1000 mục, mỗi từ tối đa 60 ký tự và cách đọc tối đa 300 ký tự.
+
+Các thay đổi được lưu vào `data/abbreviations.json` trên **máy của người host**, không đồng bộ với người khác. Có thể chỉnh file JSON này thủ công khi bot đã tắt. Chạy bằng terminal dùng `data/abbreviations.json` trong thư mục hiện tại; chạy desktop dùng thư mục dữ liệu của app.
+
+## Tránh nhiều máy host cùng bot
+
+Ứng dụng chặn mở hai bản trên cùng máy. Giữa nhiều máy, bot dùng thông báo giữ phiên trong **một kênh chat có sẵn** trên Discord để giữ khóa host trước khi xử lý lệnh hoặc đọc tin nhắn. Bản mở sau sẽ báo **“Bot đã được host bởi người khác”** và dừng tiến trình bot của mình, không ngắt voice của người đang host. Nếu nhiều máy bật đồng thời, chúng chọn một máy theo ID tin nhắn khóa.
+
+**Bot không tạo kênh mới và không yêu cầu Manage Channels.** Phòng thoại và kênh chat đọc tin vẫn do `/tts-room` chọn như trước: vào phòng thoại muốn dùng rồi chạy `/tts-room` ở kênh chat tương ứng. Khóa host không thay đổi cấu hình phòng này.
+
+1. Nếu bot ở nhiều server, kiểm tra host dùng **server có ID nhỏ nhất**, rồi chọn kênh text có ID nhỏ nhất mà bot có đủ **View Channel**, **Send Messages**, **Read Message History**. Log trong app cho biết kênh được dùng. Tất cả máy dùng cùng bot chọn cùng kênh, kể cả khi cấu hình `/tts-room` lưu trên mỗi máy khác nhau.
+2. Trong kênh này có thông báo “Discord TTS Bot: thông báo giữ phiên host”, không nhắc tên ai và tắt thông báo đẩy. Bot làm mới thông báo mỗi 10 giây, xóa thông báo cũ và xóa khi tắt bình thường. Có thể chat như bình thường; đừng xóa thông báo giữ phiên khi bot đang hoạt động.
+3. Không cần tạo kênh riêng, sửa topic kênh hoặc cấp Administrator. Nếu không có kênh chat nào truy cập được, cấp ba quyền đọc/gửi trên một kênh hiện có rồi bật lại bot.
+
+Khóa được gia hạn mỗi 10 giây. Khi tắt bình thường, bot rời voice rồi giải phóng khóa. Nếu máy bị tắt đột ngột, khóa hết hạn sau khoảng **60 giây** kể từ lần gia hạn cuối. Khi không kiểm tra/gia hạn được khóa, bot chủ động dừng; không tự bỏ qua khóa. Lần khởi động cần thêm vài giây để kiểm tra.
+
+Mọi người phải dùng phiên bản mới có cơ chế khóa này. Hãy tắt các bản cũ trước khi chuyển sang bản dùng kênh chat có sẵn; bản cũ dùng kênh khóa riêng sẽ không nhận ra khóa của bản mới. Phần mềm khác dùng cùng token không tuân theo khóa vẫn có thể gây trùng. Đây là cơ chế điều phối qua Discord, cần kết nối và quyền đọc/gửi trong kênh chat, không phải khóa độc quyền do Discord cấp cho token. Thêm/bớt server, kênh chat hoặc đổi quyền truy cập nên thực hiện khi tất cả host đã tắt. Lịch sử chat cũ không cần dọn; bot chỉ kiểm tra phần tin nhắn mới để tìm phiên host còn hiệu lực.
 
 ## Biến môi trường
 
@@ -85,45 +127,77 @@ Chỉ 2 biến đầu là bắt buộc, còn lại có giá trị mặc định 
 
 > Lưu ý: `DEFAULT_TTS_ENGINE`, `DEFAULT_GENDER`, `DEFAULT_SPEED` có trong `.env.example` nhưng hiện **không được code đọc tới** — cài đặt giọng nói lưu theo từng server trong `data/`.
 
-## Build file .exe
+## Đóng gói thư mục chứa Discord_TTS_Bot.exe
 
-Có 2 bản build, khác nhau ở chỗ token nằm ở đâu.
+Máy build cần Windows x64, Node.js, npm và Git. Người nhận `.exe` **không cần cài Node.js, npm hay ffmpeg**. Máy build cần Internet ở lần đầu để tải Electron và các công cụ đóng gói.
 
-### Bản riêng — dùng cho chính mình
+### Từ GitHub về bản chia sẻ cho khách hàng
 
-```bash
-npm run dist
-```
-
-Kết quả: `release/DiscordTTSBot.exe`. Token được nhúng sẵn bên trong, mở lên là bot chạy luôn, không cần file phụ nào.
-
-> ⚠️ **Tuyệt đối không chia sẻ file này.** Token nằm bên trong và trích xuất được chỉ bằng một lệnh (`npx asar extract-file ... embedded-env.json`). Ai có file cũng chiếm được quyền điều khiển bot.
-
-### Bản chia sẻ — gửi cho người khác host hộ
-
-```bash
+```powershell
+git clone https://github.com/golthan/Discord_TTS_Bot.git
+cd Discord_TTS_Bot
+npm install
 npm run dist:share
 ```
 
-Kết quả: `release/DiscordTTSBot-Share.exe`. **Không chứa token**, nên gửi công khai thoải mái. Khi chạy nó sẽ tìm file `.env` đặt cùng thư mục với file `.exe`:
+Nếu đã clone và cài thư viện thì chỉ cần chạy `npm run dist:share`. Lệnh tự biên dịch, bỏ cấu hình nhúng, tạo `.exe` portable và tập hợp thư mục:
 
+```text
+release/
+  Discord_TTS_Bot_Share/
+    Discord_TTS_Bot.exe
+    .env.example
+    HUONG_DAN.txt
 ```
-DiscordTTSBot-Share.exe
-.env                       ← gửi riêng, chỉ cho người tin tưởng
+
+Gửi **thư mục `release/Discord_TTS_Bot_Share`** cho người nhận, hoặc nén bằng PowerShell:
+
+```powershell
+Compress-Archive -Path .\release\Discord_TTS_Bot_Share -DestinationPath .\release\Discord_TTS_Bot_Share.zip -Force
 ```
 
-Mẫu `.env` có sẵn ở [desktop/env-template.txt](desktop/env-template.txt).
+Người nhận giải nén, mở `Discord_TTS_Bot.exe`, bấm **Setting bot**, nhập ba thông tin, lưu và bấm **Bật bot**. Bản chia sẻ không chứa token WTRFMF; người muốn host cùng bot cần nhận cấu hình riêng từ chủ bot. Cũng có thể đổi tên `.env.example` thành `.env`, điền thông tin và đặt cạnh `.exe` để làm cấu hình ban đầu.
 
-> ⚠️ **Mỗi lúc chỉ được 1 người chạy.** Bot Discord là một tiến trình phục vụ cả server — nếu 2 người chạy cùng token cùng lúc, bot sẽ đọc mỗi tin nhắn 2 lần và tranh nhau vào voice channel.
+### Bản cá nhân hoặc nhóm WTRFMF được phép host
 
-Repo an toàn trong cả 2 trường hợp: `.env`, `desktop/embedded-env.json` và `release/` đều nằm trong `.gitignore`.
+Giữ `.env` hiện có hoặc tạo `.env` từ mẫu rồi điền đúng cấu hình. Chạy:
+
+```powershell
+npm run dist
+```
+
+Kết quả là thư mục `release/Discord_TTS_Bot/`, chứa `Discord_TTS_Bot.exe`, `.env.example` và `HUONG_DAN.txt`. Cấu hình `.env` lúc build được nhúng làm mặc định, phù hợp với WTRFMF: người nhận được phép host mở app và giữ nguyên cấu hình. Từ viết tắt mặc định lấy từ file trong `src/tts`; danh sách riêng của máy build không được tự mang theo.
+
+**Bản này chứa token có thể trích xuất được. Chỉ gửi cho người được phép điều khiển bot, không đăng công khai.** Dùng `npm run dist:share` cho bản công khai/khách hàng tự nhập cấu hình.
+
+Hai bản có thư mục đầu ra riêng; thư mục `release/personal` và `release/share` chứa đầu ra trung gian của electron-builder. Không chạy đồng thời hai lệnh đóng gói vì chúng dùng chung `desktop/embedded-env.json`.
+
+`.env`, `desktop/embedded-env.json`, `data/` và `release/` đều được Git bỏ qua. Không commit token vào README hay mã nguồn.
 
 ## Dữ liệu khi chạy
 
-App desktop lưu `data/` (cấu hình từng server) và `tts_cache/` trong thư mục user data của Windows, không nằm cạnh file `.exe`. Bấm **Mở thư mục dữ liệu** trong app để xem:
+App desktop lưu `.env` đã chỉnh (khi chạy bản đóng gói), `data/` (cấu hình từng server và từ viết tắt), `desktop-settings.json` và `tts_cache/` trong thư mục user data của Windows. Bấm **Mở thư mục dữ liệu** trong app để xem:
 
 ```
 %APPDATA%\discord-bot\
+```
+
+Khi chạy `npm run desktop`, Setting bot lưu trực tiếp vào `.env` của dự án và giữ lại comment cùng các biến khác. Khi chạy `.exe`, cấu hình đã lưu trong thư mục dữ liệu được ưu tiên hơn `.env` cạnh `.exe`, rồi đến cấu hình nhúng. Nhiều bản `.exe` của cùng app trong cùng tài khoản Windows dùng chung dữ liệu đã lưu; nếu dùng bản chia sẻ trên máy đã cấu hình WTRFMF trước đó, app vẫn nhớ cấu hình cũ.
+
+Tắt bot bằng nút hoặc đóng cửa sổ sẽ gửi lệnh rời voice ngay; app chỉ chờ tối đa 4 giây để Discord xác nhận. Nếu mất mạng, tiến trình bị ép tắt hoặc máy mất điện thì không thể bảo đảm Discord cập nhật tức thì. `IDLE_TIMEOUT_MS` chỉ áp dụng khi bot vẫn đang chạy nhưng không có nội dung đọc.
+
+## Kiểm tra thay đổi
+
+```powershell
+npm test
+```
+
+Lệnh biên dịch và kiểm tra lưu cấu hình, từ viết tắt, tranh khóa host đồng thời, khóa hết hạn và xác nhận rời voice bằng Discord giả lập; không đăng nhập bot thật. Để kiểm tra thực tế, dùng bot test trên server riêng, thử bật từ hai máy và thử Tắt bot/đóng cửa sổ khi bot đang ở voice.
+
+Kiểm tra thêm thao tác giao diện bằng cửa sổ Electron ẩn với cấu hình giả:
+
+```powershell
+npm run test:ui
 ```
 
 ## Cấu trúc
@@ -133,3 +207,7 @@ App desktop lưu `data/` (cấu hình từng server) và `tts_cache/` trong thư
 | `src/` | Mã nguồn bot (TypeScript) |
 | `desktop/` | App Electron: `main.js` quản lý tiến trình bot, `renderer/` là giao diện |
 | `scripts/prepare-env.js` | Nhúng `.env` vào app trước khi đóng gói |
+| `scripts/package-folder.js` | Gom `.exe`, mẫu cấu hình và hướng dẫn vào thư mục chia sẻ |
+| `src/tts/abbreviations.json` | Danh sách từ viết tắt mặc định |
+| `src/utils/hostLease.ts` | Điều phối một máy host qua kênh chat có sẵn trên Discord |
+| `tests/` | Kiểm thử không dùng token hoặc kết nối Discord thật |
