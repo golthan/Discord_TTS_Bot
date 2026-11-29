@@ -38,8 +38,7 @@ function readAllSettings(): GuildSettingsMap {
 function writeAllSettings(data: GuildSettingsMap): void {
   ensureDataFile();
   const tmpFile = `${SETTINGS_FILE}.tmp`;
-  // Finish persisting before /tts-room reports success, even if the app is
-  // immediately stopped and restarted afterwards.
+  // Persist before /tts-room reports success, including an immediate restart.
   fs.writeFileSync(tmpFile, JSON.stringify(data, null, 2), "utf8");
   fs.renameSync(tmpFile, SETTINGS_FILE);
   cachedSettings = data;

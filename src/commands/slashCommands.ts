@@ -11,9 +11,9 @@ import { getAllGuildStates, getGlobalQueuedCount, getState, touchState } from ".
 import { clearGuildSetting } from "../storage/guildSettings";
 import { buildTTSHelpParts } from "../tts/help";
 import { normalizeLang } from "../tts/lang";
-import { ensureVoiceConnection, leaveVoice } from "../voice/connection";
+import { ensureVoiceConnection, leaveVoice, stopRoomPlayback } from "../voice/connection";
 import { sleep } from "../utils/sleep";
-import { enqueueText, saveCurrentGuildState, setVoiceRoom } from "./helpers";
+import { enqueueText, getTTSRoomProblem, saveCurrentGuildState, setVoiceRoom } from "./helpers";
 
 export const slashCommandDefs = [
   new SlashCommandBuilder()
@@ -58,7 +58,7 @@ export const slashCommandDefs = [
   new SlashCommandBuilder().setName("tts-queue").setDescription("View the current queue"),
   new SlashCommandBuilder()
     .setName("tts-room")
-    .setDescription("Move bot here and save voice room + text channel"),
+    .setDescription("Move bot here and save this voice room and text channel"),
   new SlashCommandBuilder()
     .setName("tts-room-show")
     .setDescription("View current room configuration"),
@@ -105,6 +105,11 @@ export async function handleSlashCommand(interaction: ChatInputCommandInteractio
   switch (interaction.commandName) {
     case "tts": {
       const rawText = interaction.options.getString("text", true);
+      const problem = getTTSRoomProblem(guildId, interaction);
+      if (problem) {
+        await interaction.reply({ content: problem, flags: MessageFlags.Ephemeral });
+        return;
+      }
 
       if (!vc) {
         await interaction.reply({
@@ -167,10 +172,10 @@ export async function handleSlashCommand(interaction: ChatInputCommandInteractio
       await interaction.deferReply();
       try {
         await setVoiceRoom(member, interaction.channelId);
-        await interaction.editReply(`✅ Bot đã vào **${vc.name}** và lưu phòng này. Bot sẽ ở lại khi không có tin nhắn và tự vào lại khi bật bot lần sau. Kênh đọc tin nhắn là kênh chat này.`);
+        await interaction.editReply(`✅ Bot đã vào **${vc.name}**. Chỉ đọc tin nhắn ở kênh chat này khi người gửi ở cùng phòng thoại. Phòng đã lưu cho lần bật sau; bot không tự rời khi im lặng.`);
       } catch (error) {
         console.warn("[Voice] Không thể chọn phòng:", error);
-        await interaction.editReply("❌ Không thể vào phòng đã chọn. Kiểm tra quyền View Channel, Connect và Speak rồi chạy /tts-room lại.");
+        await interaction.editReply("❌ Không thể vào hoặc lưu phòng. Kiểm tra quyền View Channel, Connect và Speak rồi thử /tts-room lại.");
       }
       break;
     }
@@ -195,6 +200,7 @@ export async function handleSlashCommand(interaction: ChatInputCommandInteractio
     }
 
     case "tts-room-clear": {
+      stopRoomPlayback(guildId);
       state.preferredVoiceChannelId = null;
       state.preferredTextChannelId = null;
       clearGuildSetting(guildId);

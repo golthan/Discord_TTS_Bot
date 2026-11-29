@@ -1,7 +1,7 @@
 import { clearStateQueue, decGlobalQueue, getState, touchState } from "../state";
 import { withTimeout } from "../utils/promise";
 import { sleep } from "../utils/sleep";
-import { isAbortErr, isConnectionReady } from "../utils/voiceUtils";
+import { isAbortErr, isTTSConnectionReady as isConnectionReady } from "../utils/voiceUtils";
 import { speakTTS } from "../tts/speak";
 import { voiceConnectionsStopping } from "./connection";
 

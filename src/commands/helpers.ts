@@ -5,19 +5,41 @@ import { saveGuildSetting, type GuildSetting } from "../storage/guildSettings";
 import { type MentionContext, replaceUserMentions, sanitizeForTTS } from "../tts/sanitize";
 import { isDuplicateSpam, isGuildFlood } from "../utils/antiSpam";
 import { processQueue } from "../voice/queue";
-import { moveVoiceConnection, voiceConnectionsStopping } from "../voice/connection";
+import { moveVoiceConnection, stopRoomPlayback, voiceConnectionsStopping } from "../voice/connection";
+import { roomProblem } from "../voice/roomPolicy";
+import { isConnectionReady } from "../utils/voiceUtils";
 
 export type { MentionContext };
 
+export function getTTSRoomProblem(guildId: string, ctx: MentionContext): string | null {
+  if (ctx.guild?.id !== guildId) return "Chỉ đọc tin nhắn trong server đã chọn.";
+  const member = ctx.member as GuildMember | null;
+  const userId = "author" in ctx ? ctx.author.id : ctx.user.id;
+  const voiceId = ctx.guild.voiceStates?.cache.get(userId)?.channelId ??
+    member?.voice?.channelId ?? member?.voice?.channel?.id ?? null;
+  return roomProblem(getState(guildId), ctx.channelId, voiceId);
+}
+
+function canEnqueue(guildId: string, ctx: MentionContext): boolean {
+  const state = getState(guildId);
+  return !voiceConnectionsStopping() && !getTTSRoomProblem(guildId, ctx) &&
+    isConnectionReady(state) && state.channelId === state.preferredVoiceChannelId &&
+    state.connection?.joinConfig.channelId === state.preferredVoiceChannelId;
+}
+
 export async function setVoiceRoom(member: GuildMember, textChannelId: string): Promise<void> {
-  const channel = member.voice.channel;
-  if (!channel) throw new Error("Hãy vào phòng thoại muốn chọn trước.");
+  const target = member.voice.channel;
+  if (!target) throw new Error("Hãy vào phòng thoại muốn chọn trước.");
   const state = await moveVoiceConnection(member);
-  if (state.channelId !== channel.id || voiceConnectionsStopping()) {
+  if (voiceConnectionsStopping() || state.channelId !== target.id || !isConnectionReady(state)) {
     throw new Error("Yêu cầu chọn phòng đã bị hủy hoặc thay thế.");
   }
-  state.preferredVoiceChannelId = channel.id;
+  if (state.preferredTextChannelId !== textChannelId || state.preferredVoiceChannelId !== target.id) {
+    stopRoomPlayback(member.guild.id);
+  }
+  state.preferredVoiceChannelId = target.id;
   state.preferredTextChannelId = textChannelId;
+  state.textChannelId = textChannelId;
   saveCurrentGuildState(member.guild.id);
 }
 
@@ -83,14 +105,15 @@ export async function enqueueText(
   rawText: string,
   ctx: MentionContext,
 ): Promise<boolean> {
-  if (voiceConnectionsStopping()) return false;
+  if (!canEnqueue(guildId, ctx)) return false;
   const state = getState(guildId);
+  const token = state.playToken;
 
   if (isGuildFlood(guildId)) return false;
   if (!canEnqueueGlobal(MAX_GLOBAL_QUEUE)) return false;
 
   let text = await replaceUserMentions(rawText, ctx);
-  if (voiceConnectionsStopping()) return false;
+  if (state.playToken !== token || !canEnqueue(guildId, ctx)) return false;
 
   if (!("commandName" in ctx)) {
     const msg = ctx as Message;
@@ -117,11 +140,7 @@ export async function enqueueText(
   enqueueStateText(state, text, MAX_QUEUE);
   state.recentlyQueuedText.set(userId, text);
 
-  if ("channelId" in ctx) {
-    state.textChannelId = ctx.channelId;
-  } else {
-    state.textChannelId = (ctx as Message).channel.id;
-  }
+  state.textChannelId = state.preferredTextChannelId;
 
   if (!state.processing) {
     void processQueue(guildId).catch((err) => {

@@ -91,6 +91,7 @@ client.on("interactionCreate", async (interaction: Interaction) => {
 client.once(Events.ClientReady, async (c) => {
   try {
     if (c.user.id !== CLIENT_ID) throw new Error("CLIENT_ID không khớp bot của DISCORD_TOKEN.");
+    console.log("[startup] Không idle; tự vào phòng đã lưu; chỉ đọc kênh chat được chọn bằng /tts-room.");
     reloadAbbreviations();
     const channel = await findLockChannel(c);
     if (shuttingDown) return;

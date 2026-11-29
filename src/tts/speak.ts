@@ -6,7 +6,7 @@ import { TTS_FETCH_TIMEOUT_MS, TTS_HTTP_CONNECTIONS, TTS_MAX_CONCURRENT_FETCHES 
 import { getState } from "../state";
 import { recordError, recordTTS } from "../utils/metrics";
 import { sleep } from "../utils/sleep";
-import { isAbortErr, isConnectionReady } from "../utils/voiceUtils";
+import { isAbortErr, isTTSConnectionReady as isConnectionReady } from "../utils/voiceUtils";
 import {
   clearInFlight,
   getCacheKey,

@@ -12,8 +12,8 @@
     "desktop": "npm run build && electron .",
     "test": "npm run build && node --test tests/*.test.js",
     "test:ui": "node scripts/test-ui.js",
-    "dist": "npm run build && npm run prepare-env && electron-builder --win --config.directories.output=release/personal && node scripts/package-folder.js personal",
-    "dist:share": "npm run build && node scripts/prepare-env.js --clear && electron-builder --win --config.directories.output=release/share && node scripts/package-folder.js share"
+    "dist": "node scripts/build-desktop.js personal",
+    "dist:share": "node scripts/build-desktop.js share"
   },
   "dependencies": {
     "@discordjs/voice": "0.19.1",
@@ -42,6 +42,7 @@
     "files": [
       "dist/**/*",
       "desktop/**/*",
+      "!desktop/embedded-env.json",
       "package.json"
     ],
     "asarUnpack": [

@@ -18,7 +18,8 @@ function configFile() {
 }
 function defaultConfig() {
   if (defaults) return { ...defaults };
-  const embedded = path.join(__dirname, "embedded-env.json");
+  const resources = process.resourcesPath || path.join(path.dirname(process.execPath), "resources");
+  const embedded = path.join(resources, "embedded-env.json");
   const values = app.isPackaged && fs.existsSync(embedded) ? JSON.parse(fs.readFileSync(embedded, "utf8")) : {};
   defaults = { ...values, ...readEnvFile(app.isPackaged ? path.join(exeDir(), ".env") : configFile()) };
   return { ...defaults };
