@@ -10,7 +10,6 @@ export interface BotState {
   queue: string[];
   playing: boolean;
   processing: boolean;
-  idleTimer: NodeJS.Timeout | null;
   player: AudioPlayer;
   lang: string;
   engine: "google";
@@ -39,7 +38,6 @@ function createState(guildId: string): BotState {
     queue: [],
     playing: false,
     processing: false,
-    idleTimer: null,
     player,
     lang: saved.lang || "vi",
     engine: "google",

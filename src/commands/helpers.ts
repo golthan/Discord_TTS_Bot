@@ -1,13 +1,25 @@
-import type { Message, TextBasedChannel } from "discord.js";
+import type { GuildMember, Message } from "discord.js";
 import { MAX_GLOBAL_QUEUE, MAX_INPUT_LEN, MAX_QUEUE } from "../config";
 import { canEnqueueGlobal, enqueueStateText, getState } from "../state";
 import { saveGuildSetting, type GuildSetting } from "../storage/guildSettings";
 import { type MentionContext, replaceUserMentions, sanitizeForTTS } from "../tts/sanitize";
 import { isDuplicateSpam, isGuildFlood } from "../utils/antiSpam";
 import { processQueue } from "../voice/queue";
-import { voiceConnectionsStopping } from "../voice/connection";
+import { moveVoiceConnection, voiceConnectionsStopping } from "../voice/connection";
 
 export type { MentionContext };
+
+export async function setVoiceRoom(member: GuildMember, textChannelId: string): Promise<void> {
+  const channel = member.voice.channel;
+  if (!channel) throw new Error("Hãy vào phòng thoại muốn chọn trước.");
+  const state = await moveVoiceConnection(member);
+  if (state.channelId !== channel.id || voiceConnectionsStopping()) {
+    throw new Error("Yêu cầu chọn phòng đã bị hủy hoặc thay thế.");
+  }
+  state.preferredVoiceChannelId = channel.id;
+  state.preferredTextChannelId = textChannelId;
+  saveCurrentGuildState(member.guild.id);
+}
 
 export function saveCurrentGuildState(guildId: string): void {
   const state = getState(guildId);
@@ -112,8 +124,7 @@ export async function enqueueText(
   }
 
   if (!state.processing) {
-    const channel = (ctx.channel ?? null) as TextBasedChannel | null;
-    void processQueue(guildId, channel).catch((err) => {
+    void processQueue(guildId).catch((err) => {
       console.error(`[Queue] processQueue error in guild ${guildId}:`, err);
     });
   }

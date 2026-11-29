@@ -13,7 +13,7 @@ import { buildTTSHelpParts } from "../tts/help";
 import { normalizeLang } from "../tts/lang";
 import { ensureVoiceConnection, leaveVoice } from "../voice/connection";
 import { sleep } from "../utils/sleep";
-import { enqueueText, saveCurrentGuildState } from "./helpers";
+import { enqueueText, saveCurrentGuildState, setVoiceRoom } from "./helpers";
 
 export const slashCommandDefs = [
   new SlashCommandBuilder()
@@ -58,7 +58,7 @@ export const slashCommandDefs = [
   new SlashCommandBuilder().setName("tts-queue").setDescription("View the current queue"),
   new SlashCommandBuilder()
     .setName("tts-room")
-    .setDescription("Lock bot to current voice room + text channel"),
+    .setDescription("Move bot here and save voice room + text channel"),
   new SlashCommandBuilder()
     .setName("tts-room-show")
     .setDescription("View current room configuration"),
@@ -164,13 +164,14 @@ export async function handleSlashCommand(interaction: ChatInputCommandInteractio
         return;
       }
 
-      state.preferredVoiceChannelId = vc.id;
-      state.preferredTextChannelId = interaction.channelId;
-      saveCurrentGuildState(guildId);
-
-      await interaction.reply({
-        content: `✅ Bot will only read when you are in voice **${vc.name}** and chatting in this channel.`,
-      });
+      await interaction.deferReply();
+      try {
+        await setVoiceRoom(member, interaction.channelId);
+        await interaction.editReply(`✅ Bot đã vào **${vc.name}** và lưu phòng này. Bot sẽ ở lại khi không có tin nhắn và tự vào lại khi bật bot lần sau. Kênh đọc tin nhắn là kênh chat này.`);
+      } catch (error) {
+        console.warn("[Voice] Không thể chọn phòng:", error);
+        await interaction.editReply("❌ Không thể vào phòng đã chọn. Kiểm tra quyền View Channel, Connect và Speak rồi chạy /tts-room lại.");
+      }
       break;
     }
 

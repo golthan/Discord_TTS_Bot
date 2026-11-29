@@ -1,56 +1,29 @@
-import type { Message } from "discord.js";
-import { IDLE_TIMEOUT_MS } from "../config";
 import { clearStateQueue, decGlobalQueue, getState, touchState } from "../state";
 import { withTimeout } from "../utils/promise";
 import { sleep } from "../utils/sleep";
 import { isAbortErr, isConnectionReady } from "../utils/voiceUtils";
 import { speakTTS } from "../tts/speak";
-import { leaveVoice, voiceConnectionsStopping } from "./connection";
+import { voiceConnectionsStopping } from "./connection";
 
-type QueueChannel = Message["channel"];
-
-export function clearIdleTimer(state: ReturnType<typeof getState>): void {
-  if (state.idleTimer) {
-    clearTimeout(state.idleTimer);
-    state.idleTimer = null;
-  }
-}
-
-export function startIdleTimer(guildId: string, textChannel?: QueueChannel | null): void {
-  const state = getState(guildId);
-  clearIdleTimer(state);
-  if (voiceConnectionsStopping()) return;
-
-  const ms = Math.max(1, IDLE_TIMEOUT_MS);
-
-  state.idleTimer = setTimeout(() => {
-    leaveVoice(guildId, "idle-timeout");
-  }, ms);
-  state.idleTimer.unref();
-}
-
-export async function processQueue(
-  guildId: string,
-  textChannel?: QueueChannel | null,
-): Promise<void> {
+export async function processQueue(guildId: string): Promise<void> {
   const state = getState(guildId);
 
-  if (state.processing) return;
+  if (state.processing || voiceConnectionsStopping()) return;
+  const token = state.playToken;
 
   state.processing = true;
   state.playing = true;
   touchState(guildId);
 
-  clearIdleTimer(state);
-
   try {
-    while (state.queue.length > 0) {
+    while (state.queue.length > 0 && state.playToken === token && !voiceConnectionsStopping()) {
       const text = state.queue.shift();
       if (!text) continue;
 
       try {
         await withTimeout(speakTTS(guildId, text), 150_000, "speakTTS");
       } catch (e) {
+        if (state.playToken !== token || voiceConnectionsStopping()) break;
         if ((e as { code?: string })?.code === "VOICE_NOT_READY") {
           console.warn("VOICE_NOT_READY -> stop queue");
           clearStateQueue(state);
@@ -89,9 +62,10 @@ export async function processQueue(
       }
     }
   } finally {
-    state.playing = false;
-    state.processing = false;
-    state.recentlyQueuedText.clear();
-    startIdleTimer(guildId, textChannel);
+    if (state.playToken === token) {
+      state.playing = false;
+      state.processing = false;
+      state.recentlyQueuedText.clear();
+    }
   }
 }
