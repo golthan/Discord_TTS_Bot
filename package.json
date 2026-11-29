@@ -9,9 +9,11 @@
     "watch": "ts-node-dev --respawn --transpile-only src/index.ts",
     "start": "node dist/index.js",
     "prepare-env": "node scripts/prepare-env.js",
-    "desktop": "npm run build && npm run prepare-env && electron .",
-    "dist": "npm run build && npm run prepare-env && electron-builder --win",
-    "dist:share": "npm run build && node scripts/prepare-env.js --clear && electron-builder --win -c.portable.artifactName=DiscordTTSBot-Share.${ext}"
+    "desktop": "npm run build && electron .",
+    "test": "npm run build && node --test tests/*.test.js",
+    "test:ui": "node scripts/test-ui.js",
+    "dist": "npm run build && npm run prepare-env && electron-builder --win --config.directories.output=release/personal && node scripts/package-folder.js personal",
+    "dist:share": "npm run build && node scripts/prepare-env.js --clear && electron-builder --win --config.directories.output=release/share && node scripts/package-folder.js share"
   },
   "dependencies": {
     "@discordjs/voice": "0.19.1",
@@ -54,7 +56,7 @@
       ]
     },
     "portable": {
-      "artifactName": "DiscordTTSBot.${ext}"
+      "artifactName": "Discord_TTS_Bot.${ext}"
     }
   }
 }

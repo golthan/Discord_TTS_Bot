@@ -5,7 +5,7 @@ import { withTimeout } from "../utils/promise";
 import { sleep } from "../utils/sleep";
 import { isAbortErr, isConnectionReady } from "../utils/voiceUtils";
 import { speakTTS } from "../tts/speak";
-import { leaveVoice } from "./connection";
+import { leaveVoice, voiceConnectionsStopping } from "./connection";
 
 type QueueChannel = Message["channel"];
 
@@ -19,6 +19,7 @@ export function clearIdleTimer(state: ReturnType<typeof getState>): void {
 export function startIdleTimer(guildId: string, textChannel?: QueueChannel | null): void {
   const state = getState(guildId);
   clearIdleTimer(state);
+  if (voiceConnectionsStopping()) return;
 
   const ms = Math.max(1, IDLE_TIMEOUT_MS);
 
